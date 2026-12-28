@@ -1,0 +1,426 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090208">
+<title>Я тебя люблю 🌹</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: radial-gradient(ellipse at center, #260817, #090208 65%, #020102);
+  color: #ffd0e0;
+  font-family: Georgia, serif;
+}
+
+h1 {
+  font-size: clamp(22px, 5vw, 34px);
+  font-weight: normal;
+  text-shadow: 0 0 18px #ff4088;
+  margin: 10px;
+}
+
+canvas {
+  width: min(96vw, 650px);
+  height: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+p {
+  font-size: 13px;
+  color: #d58ba8;
+  opacity: .85;
+}
+</style>
+</head>
+
+<body>
+<h1>Для тебя ❤️</h1>
+<canvas id="rose"></canvas>
+<p>Нажми на розу, чтобы повторить анимацию</p>
+
+<script>
+const canvas = document.getElementById("rose");
+const ctx = canvas.getContext("2d");
+
+const N = 720;
+canvas.width = N;
+canvas.height = N;
+
+const words = "я тебя люблю";
+const TWO_PI = Math.PI * 2;
+
+const palette = [
+  {base:"#280013", mid:"#74052f", light:"#c32b69", tip:"#ff85b3"},
+  {base:"#390019", mid:"#971044", light:"#e34583", tip:"#ffc0d8"},
+  {base:"#4b0023", mid:"#aa1856", light:"#ed5798", tip:"#ffd0e2"},
+  {base:"#240010", mid:"#69032e", light:"#bc2867", tip:"#f58bb5"}
+];
+
+function clamp(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function easeOut(t) {
+  t = clamp(t);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function mix(a, b, t) {
+  return a + (b - a) * t;
+}
+
+// Форма лепестка
+function petalPath(c, L, W) {
+  c.beginPath();
+  c.moveTo(0, L * .34);
+
+  c.bezierCurveTo(
+    -W * .75, L * .13,
+    -W * .82, -L * .28,
+    -W * .34, -L * .59
+  );
+
+  c.bezierCurveTo(
+    -W * .16, -L * .78,
+    W * .10, -L * .84,
+    W * .20, -L * .69
+  );
+
+  c.bezierCurveTo(
+    W * .64, -L * .53,
+    W * .83, -L * .12,
+    W * .49, L * .19
+  );
+
+  c.quadraticCurveTo(W * .20, L * .39, 0, L * .34);
+  c.closePath();
+}
+
+// Лепесток из множества надписей
+function drawTextPetal(c, x, y, angle, L, W, colors, depth) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+
+  // Основная объёмная форма
+  const grad = c.createLinearGradient(
+    -W * .5, L * .2,
+    W * .35, -L * .75
+  );
+
+  grad.addColorStop(0, colors.base);
+  grad.addColorStop(.38, colors.mid);
+  grad.addColorStop(.72, colors.light);
+  grad.addColorStop(1, colors.tip);
+
+  c.shadowColor = "rgba(0,0,0,.7)";
+  c.shadowBlur = L * .06;
+  c.shadowOffsetY = L * .025;
+
+  petalPath(c, L, W);
+  c.fillStyle = grad;
+  c.fill();
+
+  c.shadowColor = "transparent";
+  c.shadowBlur = 0;
+  c.shadowOffsetY = 0;
+
+  // Обрезаем текст по контуру лепестка
+  c.save();
+  petalPath(c, L, W);
+  c.clip();
+
+  // Множество строк с надписью
+  const fontSize = Math.max(7, W * .105);
+  const lineHeight = fontSize * 1.65;
+
+  c.font = `bold ${fontSize}px Georgia`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+
+  const startY = -L * .62;
+  const endY = L * .25;
+
+  let row = 0;
+
+  for (let yy = startY; yy <= endY; yy += lineHeight) {
+    const normalized = (yy + L * .62) / (L * .87);
+    const width = W * (0.30 + Math.sin(normalized * Math.PI) * .37);
+
+    const shift = (row % 2) * fontSize * 1.2;
+
+    for (let xx = -width; xx <= width; xx += fontSize * 4.4) {
+      const alpha = .48 + .32 * Math.sin(row * 1.7 + depth);
+
+      c.fillStyle = `rgba(255,220,237,${alpha})`;
+      c.fillText(words, xx + shift, yy);
+    }
+
+    row++;
+  }
+
+  c.restore();
+
+  // Центральная прожилка
+  c.beginPath();
+  c.moveTo(0, L * .28);
+  c.bezierCurveTo(
+    -W * .12, -L * .05,
+    W * .13, -L * .39,
+    W * .16, -L * .68
+  );
+
+  c.strokeStyle = "rgba(255,210,230,.4)";
+  c.lineWidth = W * .018;
+  c.stroke();
+
+  // Загнутый светлый край
+  c.beginPath();
+  c.moveTo(-W * .34, -L * .59);
+  c.quadraticCurveTo(
+    -W * .02, -L * .87,
+    W * .20, -L * .69
+  );
+
+  c.quadraticCurveTo(
+    W * .48, -L * .78,
+    W * .62, -L * .49
+  );
+
+  c.strokeStyle = "rgba(255,190,220,.55)";
+  c.lineWidth = W * .035;
+  c.stroke();
+
+  c.restore();
+}
+
+// Рисование розы
+function drawRose(bloom, rotation) {
+  const cx = N / 2;
+  const cy = N / 2;
+  const R = N * .43;
+
+  ctx.clearRect(0, 0, N, N);
+
+  // Свечение за цветком
+  const halo = ctx.createRadialGradient(cx, cy, 5, cx, cy, R * 1.3);
+  halo.addColorStop(0, "rgba(185,10,80,.35)");
+  halo.addColorStop(.55, "rgba(90,0,40,.16)");
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, N, N);
+
+  // Слои лепестков
+  const layers = [
+    {count:12, radius:.34, len:.68, w:.40, color:0, offset:.10},
+    {count:11, radius:.29, len:.65, w:.39, color:1, offset:.40},
+    {count:9, radius:.22, len:.56, w:.34, color:2, offset:.12},
+    {count:8, radius:.15, len:.47, w:.30, color:1, offset:.52},
+    {count:7, radius:.09, len:.37, w:.25, color:3, offset:.18},
+    {count:6, radius:.045, len:.28, w:.20, color:2, offset:.58}
+  ];
+
+  layers.forEach((layer, layerIndex) => {
+    const delay = layerIndex * .045;
+    const progress = easeOut((bloom - delay) / (1 - delay));
+
+    if (progress <= .01) return;
+
+    for (let i = 0; i < layer.count; i++) {
+      const seed = i + layerIndex * 19;
+
+      const angle =
+        i / layer.count * TWO_PI +
+        layer.offset +
+        rotation * (.07 + layerIndex * .012);
+
+      const irregular =
+        1 +
+        .055 * Math.sin(seed * 2.4) +
+        .025 * Math.cos(seed * 1.3);
+
+      const radius = R * layer.radius * progress * irregular;
+
+      const px = cx + Math.cos(angle) * radius;
+      const py = cy + Math.sin(angle) * radius;
+
+      const len = R * layer.len * progress;
+      const width = R * layer.w * progress;
+
+      drawTextPetal(
+        ctx,
+        px,
+        py,
+        angle + Math.PI / 2,
+        len,
+        width,
+        palette[layer.color],
+        seed
+      );
+    }
+  });
+
+  // Внутренняя спираль
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation * .22);
+
+  for (let i = 0; i < 9; i++) {
+    const a = i * 1.08;
+    const r = R * (.018 + i * .016);
+
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      R * (.105 - i * .009),
+      R * (.05 - i * .004),
+      a + .4,
+      .15,
+      Math.PI * 1.82
+    );
+
+    ctx.strokeStyle = `rgba(255,${112+i*15},${166+i*10},.8)`;
+    ctx.lineWidth = R * (.032 - i * .003);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // Сердцевина
+  const core = ctx.createRadialGradient(
+    cx, cy, 0,
+    cx, cy, R * .18
+  );
+
+  core.addColorStop(0, "#080006");
+  core.addColorStop(.42, "#48051f");
+  core.addColorStop(.75, "rgba(160,15,75,.7)");
+  core.addColorStop(1, "rgba(0,0,0,0)");
+
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * .18, 0, TWO_PI);
+  ctx.fill();
+}
+
+// Частицы для рассыпания
+let particles = [];
+
+function createParticles() {
+  particles = [];
+
+  for (let i = 0; i < 180; i++) {
+    const angle = Math.random() * TWO_PI;
+    const radius = Math.random() * N * .36;
+
+    particles.push({
+      x: N/2 + Math.cos(angle) * radius,
+      y: N/2 + Math.sin(angle) * radius,
+      vx: Math.cos(angle) * (1 + Math.random() * 3),
+      vy: Math.sin(angle) * (1 + Math.random() * 3),
+      life: 1,
+      size: 5 + Math.random() * 8,
+      text: words[Math.floor(Math.random() * words.length)]
+    });
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy -= .015;
+    p.life -= .012;
+
+    if (p.life <= 0) return;
+
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = "#ff9dc3";
+    ctx.shadowColor = "#ff3986";
+    ctx.shadowBlur = 12;
+    ctx.font = `bold ${p.size}px Georgia`;
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.restore();
+  });
+
+  particles = particles.filter(p => p.life > 0);
+}
+
+// Анимация
+let startTime = performance.now();
+let phase = "bloom";
+let rotation = 0;
+
+function animate(now) {
+  const elapsed = (now - startTime) / 1000;
+
+  rotation += .001;
+
+  if (phase === "bloom") {
+    const bloom = easeOut(elapsed / 3);
+
+    drawRose(bloom, rotation);
+
+    if (elapsed >= 3) {
+      phase = "hold";
+      startTime = now;
+    }
+  }
+
+  else if (phase === "hold") {
+    drawRose(1, rotation);
+
+    if (elapsed >= 3) {
+      phase = "scatter";
+      startTime = now;
+      createParticles();
+    }
+  }
+
+  else if (phase === "scatter") {
+    drawRose(1, rotation);
+    drawParticles();
+
+    if (elapsed >= 2.5) {
+      phase = "wait";
+      startTime = now;
+    }
+  }
+
+  else {
+    drawParticles();
+
+    if (elapsed >= 1) {
+      phase = "bloom";
+      startTime = now;
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+canvas.addEventListener("click", () => {
+  phase = "bloom";
+  startTime = performance.now();
+  particles = [];
+});
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
